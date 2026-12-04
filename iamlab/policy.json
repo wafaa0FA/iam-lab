@@ -1,0 +1,25 @@
+{
+  "_note": "Role-based access control policy. Users receive application roles through directory group membership (group -> role). Roles grant permissions. Evaluation is default-deny.",
+  "group_roles": {
+    "it-admins": ["platform-admin"],
+    "auditors": ["auditor"],
+    "helpdesk": ["helpdesk"],
+    "developers": ["developer"],
+    "finance": ["viewer"],
+    "contractors": ["viewer"]
+  },
+  "role_permissions": {
+    "platform-admin": ["directory:read", "directory:write", "audit:read", "assessment:run", "access:check"],
+    "auditor": ["directory:read", "audit:read", "assessment:run", "access:check"],
+    "helpdesk": ["directory:read", "password:reset-request"],
+    "developer": ["directory:read", "deploy:staging"],
+    "viewer": ["directory:read"]
+  },
+  "privileged_roles": ["platform-admin"],
+  "separation_of_duties": [
+    {"name": "build-vs-audit", "groups": ["developers", "auditors"], "reason": "Developers must not audit their own changes"},
+    {"name": "admin-vs-audit", "groups": ["it-admins", "auditors"], "reason": "Administrators must not audit their own administration"}
+  ],
+  "contractor_groups": ["contractors"],
+  "require_mfa_for_roles": ["platform-admin", "auditor", "helpdesk"]
+}

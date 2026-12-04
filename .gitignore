@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.pytest_cache/
+data/
+*.log
+deploy/.env
+deploy/.lab-users.json
+data/

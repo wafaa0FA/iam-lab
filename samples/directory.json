@@ -1,0 +1,118 @@
+{
+  "_note": "SYNTHETIC identities for the IAM lab. Names, departments and addresses are fictitious. Passwords are NOT stored here; scripts/bootstrap.py generates them locally. MFA enrolment is NOT pre-seeded: the assessment reads real Keycloak credential data.",
+  "base_dn": "dc=lab,dc=example",
+  "groups": [
+    {
+      "cn": "it-admins",
+      "description": "Platform administrators (privileged)"
+    },
+    {
+      "cn": "auditors",
+      "description": "Read-only audit access"
+    },
+    {
+      "cn": "helpdesk",
+      "description": "First-line support"
+    },
+    {
+      "cn": "developers",
+      "description": "Application developers"
+    },
+    {
+      "cn": "finance",
+      "description": "Finance department"
+    },
+    {
+      "cn": "contractors",
+      "description": "External contractors"
+    }
+  ],
+  "users": [
+    {
+      "uid": "alice",
+      "cn": "Alice Example",
+      "sn": "Example",
+      "mail": "alice@lab.example",
+      "groups": [
+        "it-admins"
+      ]
+    },
+    {
+      "uid": "bob",
+      "cn": "Bob Sample",
+      "sn": "Sample",
+      "mail": "bob@lab.example",
+      "groups": [
+        "developers"
+      ]
+    },
+    {
+      "uid": "carol",
+      "cn": "Carol Demo",
+      "sn": "Demo",
+      "mail": "carol@lab.example",
+      "groups": [
+        "auditors"
+      ]
+    },
+    {
+      "uid": "dave",
+      "cn": "Dave Test",
+      "sn": "Test",
+      "mail": "dave@lab.example",
+      "groups": [
+        "helpdesk"
+      ]
+    },
+    {
+      "uid": "erin",
+      "cn": "Erin Lab",
+      "sn": "Lab",
+      "mail": "erin@lab.example",
+      "groups": [
+        "finance"
+      ]
+    },
+    {
+      "uid": "frank",
+      "cn": "Frank Contractor",
+      "sn": "Contractor",
+      "mail": "frank@lab.example",
+      "groups": [
+        "contractors",
+        "it-admins"
+      ]
+    },
+    {
+      "uid": "grace",
+      "cn": "Grace Sample",
+      "sn": "Sample",
+      "mail": "grace@lab.example",
+      "groups": [
+        "developers",
+        "auditors"
+      ]
+    },
+    {
+      "uid": "heidi",
+      "cn": "Heidi Orphan",
+      "sn": "Orphan",
+      "mail": "heidi@lab.example",
+      "groups": []
+    }
+  ],
+  "keycloak_only_accounts": [
+    {
+      "username": "legacy-svc",
+      "note": "Service account that exists in the IdP but not in the directory (deliberate finding)",
+      "roles": [
+        "platform-admin"
+      ],
+      "enabled": true
+    }
+  ],
+  "lab_client": {
+    "clientId": "iamlab-api",
+    "description": "Client used by the lab API for password-grant login (lab only)"
+  }
+}

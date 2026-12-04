@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IAM Lab</title>
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--ink:#1b2430;--mute:#5b6778;--line:#dde3ea;--accent:#1f6feb;--crit:#b42318;--high:#d9480f;--med:#b7791f;--low:#2f855a;--info:#5b6778}
+@media (prefers-color-scheme:dark){:root{--bg:#0e141b;--panel:#161e28;--ink:#e6edf3;--mute:#8b98a9;--line:#27313e;--accent:#58a6ff;--crit:#ff7b72;--high:#ffa657;--med:#e3b341;--low:#56d364;--info:#8b98a9}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+header{padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center}
+h1{font-size:18px;margin:0}h2{font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}h3{font-size:13px;margin:12px 0 6px}
+main{padding:16px 20px;max-width:1400px;margin:auto;display:grid;gap:16px;grid-template-columns:1fr 1fr}@media(max-width:900px){main{grid-template-columns:1fr}}
+.wide{grid-column:1/-1}.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+button,input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}button:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}.note{font-size:12px;color:var(--mute)}
+.tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12px;color:var(--mute)}
+.sev{font-weight:700;text-transform:uppercase;font-size:11px}.sev.critical{color:var(--crit)}.sev.high{color:var(--high)}.sev.medium{color:var(--med)}.sev.low{color:var(--low)}.sev.info{color:var(--info)}
+.pill{display:inline-block;font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);margin:1px 3px 1px 0}.yes{color:var(--low)}.no{color:var(--crit)}
+.finding{border-left:3px solid var(--line);padding:8px 10px;margin:8px 0;background:var(--bg);border-radius:6px}.finding.critical{border-color:var(--crit)}.finding.high{border-color:var(--high)}.finding.medium{border-color:var(--med)}.finding.low{border-color:var(--low)}
+.empty,.err,.ok{padding:12px;text-align:center;color:var(--mute)}.err{color:var(--crit)}.ok{color:var(--low)}
+code{font-size:12px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>IAM Lab <span class="pill">synthetic identities only</span></h1>
+  <div class="note">OpenLDAP directory + Keycloak identity provider. Read-only views; sign-in uses real Keycloak tokens verified against the realm keys.</div></div>
+  <div class="bar" id="who"><span class="note">not signed in</span></div>
+</header>
+<main>
+  <section class="panel" aria-label="Sign in">
+    <h2>Sign in</h2>
+    <form id="login" class="bar" autocomplete="off">
+      <input name="username" placeholder="username" required maxlength="64" aria-label="Username">
+      <input name="password" type="password" placeholder="password" required maxlength="256" aria-label="Password">
+      <button class="primary">Sign in</button>
+    </form>
+    <div id="loginmsg" role="status"></div>
+    <p class="note">Lab accounts: alice (platform admin), carol (auditor), dave (helpdesk), bob (developer). Passwords are generated locally in deploy/.lab-users.json.</p>
+    <div id="claims"></div>
+  </section>
+  <section class="panel" aria-label="Access check">
+    <h2>Access check</h2>
+    <form id="access" class="bar" aria-label="Access check form">
+      <input name="username" placeholder="user to check" required maxlength="64" aria-label="User to check">
+      <input name="permission" placeholder="permission, e.g. deploy:staging" required maxlength="64" pattern="[a-z\-]+:[a-z\-]+" aria-label="Permission">
+      <button>Check</button>
+    </form>
+    <div id="accessout"></div>
+  </section>
+  <section class="panel wide" aria-label="Assessment">
+    <div class="bar"><h2 style="margin:0">Identity findings</h2><button id="runassess">Run assessment</button><span class="note" id="assessnote">requires assessment:run (sign in first)</span></div>
+    <div id="findings"><div class="empty">Sign in with an account that holds assessment:run to run the assessment.</div></div>
+  </section>
+  <section class="panel wide" aria-label="Identities">
+    <h2>Identities (directory + identity provider)</h2>
+    <div class="tablewrap"><table><thead><tr><th>User</th><th>Directory groups</th><th>Roles (from groups)</th><th>Effective permissions</th><th>In directory</th><th>Enabled in IdP</th><th>MFA enrolled</th></tr></thead>
+    <tbody id="ids"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody></table></div>
+  </section>
+  <section class="panel wide" aria-label="Audit">
+    <div class="bar"><h2 style="margin:0">Audit log</h2><button id="loadaudit">Load</button><span class="note">requires audit:read</span></div>
+    <div id="audit"></div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let token=null;
+const el=(t,p={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(p)){if(n.startsWith('aria-')||n.startsWith('data-'))e.setAttribute(n,v);else e[n]=v}k.flat().forEach(x=>e.append(x));return e};
+async function api(path,opts={}){opts.headers={...(opts.headers||{}),...(token?{Authorization:'Bearer '+token}:{})};const r=await fetch(path,opts);let body=null;try{body=await r.json()}catch{}
+ if(!r.ok){throw new Error((body&&(body.detail||body.error))||('HTTP '+r.status))}return body}
+const pills=(arr,cls='')=>arr&&arr.length?arr.map(x=>el('span',{className:'pill '+cls,textContent:x})):[el('span',{className:'note',textContent:'none'})];
+async function loadIds(){try{const rows=await api('/api/identities');$('ids').replaceChildren(...rows.map(r=>el('tr',{},
+  el('td',{},el('b',{textContent:r.uid})),el('td',{},...pills(r.groups)),el('td',{},...pills(r.roles)),el('td',{},...pills(r.permissions)),
+  el('td',{className:r.in_directory?'yes':'no',textContent:r.in_directory?'yes':'no'}),
+  el('td',{className:r.kc_enabled?'yes':(r.kc_enabled===null?'note':'no'),textContent:r.kc_enabled===null?'no account':(r.kc_enabled?'yes':'no')}),
+  el('td',{className:r.mfa_enrolled?'yes':'no',textContent:r.mfa_enrolled===null?'-':(r.mfa_enrolled?'yes':'no')}))))}
+ catch(e){$('ids').replaceChildren(el('tr',{},el('td',{colSpan:7,className:'err',textContent:'Error: '+e.message})))}}
+$('login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);$('loginmsg').replaceChildren();
+ try{const r=await api('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:f.get('username'),password:f.get('password')})});
+  token=r.access_token;$('who').replaceChildren(el('span',{className:'ok',textContent:'signed in as '+r.claims.username}),el('button',{textContent:'Sign out',onclick:()=>{token=null;$('who').replaceChildren(el('span',{className:'note',textContent:'not signed in'}));$('claims').replaceChildren()}}));
+  $('claims').replaceChildren(el('h3',{textContent:'Verified token claims'}),el('div',{},el('span',{className:'note',textContent:'roles: '}),...pills(r.claims.roles)),
+   el('div',{className:'note',textContent:`MFA evidence in token (amr): ${r.claims.amr.join(', ')||'none'} · expires in ${r.expires_in}s`}));
+  e.target.reset()}catch(x){$('loginmsg').replaceChildren(el('div',{className:'err',role:'alert',textContent:x.message}))}};
+$('access').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);$('accessout').replaceChildren(el('div',{className:'note',textContent:'checking…'}));
+ try{const r=await api('/api/access/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:f.get('username'),permission:f.get('permission')})});
+  $('accessout').replaceChildren(el('div',{className:r.allowed?'ok':'err',textContent:(r.allowed?'ALLOW':'DENY')+' '+r.permission+' for '+r.username}),
+   ...r.reasons.map(x=>el('div',{className:'note',textContent:'• '+x})),el('div',{className:'note'},'granting groups: ',...pills(r.granting_groups)))}
+ catch(x){$('accessout').replaceChildren(el('div',{className:'err',role:'alert',textContent:x.message}))}};
+$('runassess').onclick=async()=>{$('findings').replaceChildren(el('div',{className:'note',textContent:'running…'}));
+ try{const a=await api('/api/assessment');const c=a.counts;
+  $('findings').replaceChildren(el('div',{className:'bar'},...Object.entries(c).map(([k,v])=>el('span',{className:'pill sev '+k,textContent:k+': '+v})),el('span',{className:'note',textContent:`${a.identities} identities checked`})),
+   ...a.findings.map(f=>el('div',{className:'finding '+f.severity},el('div',{},el('span',{className:'sev '+f.severity,textContent:f.severity}),' ',el('b',{textContent:f.title}),' · ',el('code',{textContent:f.subject})),
+     el('ul',{className:'note'},...f.evidence.map(x=>el('li',{textContent:x}))),el('div',{textContent:'→ '+f.recommendation}),el('div',{className:'note',textContent:f.control_reference+' · '+f.id}))),
+   el('p',{className:'note',textContent:'Checked: '+a.checked.join('; ')+'. Findings are review indicators, not verdicts.'}))}
+ catch(x){$('findings').replaceChildren(el('div',{className:'err',role:'alert',textContent:x.message}))}};
+$('loadaudit').onclick=async()=>{try{const rows=await api('/api/audit');$('audit').replaceChildren(rows.length?el('div',{className:'tablewrap'},el('table',{},el('thead',{},el('tr',{},...['time','event','actor','subject','permission','result'].map(h=>el('th',{textContent:h})))),
+   el('tbody',{},...rows.map(r=>el('tr',{},...[r.ts,r.event,r.actor||'',r.subject||'',r.permission||'',r.decision||r.result||''].map(v=>el('td',{textContent:v})))))))
+   :el('div',{className:'empty',textContent:'No audit records yet.'}))}catch(x){$('audit').replaceChildren(el('div',{className:'err',role:'alert',textContent:x.message}))}};
+loadIds();
+</script>
+</body>
+</html>
